@@ -3,7 +3,7 @@
 Nach jeder Aenderung:  python build_release.py --bump   (dann committen und pushen)
 Der Auto-Updater der Nutzer holt manifest.json und aktualisiert Dateien mit neuer Pruefsumme.
 Voraussetzung fuer die .exe: makensis (Linux: apt install nsis)."""
-import hashlib, json, os, shutil, subprocess, sys, tempfile
+import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 
 R = os.path.dirname(os.path.abspath(__file__))
 P = lambda *a: os.path.join(R, *a)
@@ -55,6 +55,8 @@ def main():
                                    "-DOUTFILE=" + exe, P("installer", "setup.nsi")])
         finally:
             shutil.rmtree(pay, ignore_errors=True)
+        with zipfile.ZipFile(P("DaVinci-Toolkit-Setup.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(exe, "DaVinci-Toolkit-Setup.exe")
     else:
         print("makensis nicht gefunden: .exe NICHT neu gebaut")
     print("Version", ver, "-", len(titles), "Titel", "-", exe or "keine exe")
