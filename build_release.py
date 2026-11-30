@@ -8,11 +8,15 @@ import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 R = os.path.dirname(os.path.abspath(__file__))
 P = lambda *a: os.path.join(R, *a)
 
-WATCH_BAT = (
-    '@echo off\r\n'
-    'powershell -NoProfile -ExecutionPolicy Bypass -File "%APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\GD-Toolkit\\Toolkit-Update.ps1" -Silent\r\n'
-    'python "%APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\Fusion\\Scripts\\Utility\\Bin-Ordner-Sync.py" --watch\r\n'
-    'pause\r\n'
+START_VBS = (
+    'Set sh = CreateObject("WScript.Shell")\r\n'
+    'script = sh.ExpandEnvironmentStrings("%APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\Fusion\\Scripts\\Utility\\Bin-Ordner-Sync.py")\r\n'
+    'On Error Resume Next\r\n'
+    'sh.Run "pyw """ & script & """ --daemon", 0, False\r\n'
+    'If Err.Number <> 0 Then\r\n'
+    '  Err.Clear\r\n'
+    '  sh.Run "pythonw """ & script & """ --daemon", 0, False\r\n'
+    'End If\r\n'
 )
 
 
@@ -48,8 +52,8 @@ def main():
             shutil.copy(P("bin-sync", "bin_folder_sync.py"), pay)
             shutil.copy(P("updater", "Toolkit-Update.ps1"), pay)
             shutil.copy(P("updater", "Toolkit-Update.py"), pay)
-            with open(os.path.join(pay, "Bin-Ordner-Sync-Watch.bat"), "w", newline="") as f:
-                f.write(WATCH_BAT)
+            with open(os.path.join(pay, "Bin-Ordner-Sync-Start.vbs"), "w", newline="") as f:
+                f.write(START_VBS)
             exe = P("DaVinci-Toolkit-Setup.exe")
             subprocess.check_call(["makensis", "-V2", "-DVERSION=" + ver, "-DPAYLOAD=" + pay,
                                    "-DOUTFILE=" + exe, P("installer", "setup.nsi")])

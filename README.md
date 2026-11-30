@@ -23,7 +23,7 @@ Neu erzeugen: `python titles/generate_titles.py` (schreibt nach `titles/out`).
 Schriften: Standard sind Windows-Schriften (Georgia, Segoe UI, Impact, Segoe Script). Besser passen z. B. Cormorant/Playfair Display, Montserrat, Bebas Neue/Anton, Yellowtail; im Inspektor unter "Schrift" auswählen.
 
 ## Installer mit Auto-Update
-`DaVinci-Toolkit-Setup.exe` (NSIS): Assistent mit Auswahl Titel / Bin-Ordner-Sync / Auto-Update, Ordnerwahl für den Sync, Eintrag unter "Apps & Features", Startmenü-Verknüpfungen, Deinstaller. Läuft ohne Adminrechte im Benutzerprofil. Stiller Modus: `DaVinci-Toolkit-Setup.exe /S`.
+`DaVinci-Toolkit-Setup.exe` (NSIS): Assistent mit Auswahl Titel / Bin-Ordner-Sync / Auto-Update, Ordnerwahl für den Sync, Eintrag unter "Apps & Features", Startmenü-Verknüpfungen, Deinstaller. Läuft ohne Adminrechte im Benutzerprofil. Der Bin-Ordner-Sync läuft danach als unsichtbarer Hintergrunddienst (Autostart-Eintrag, braucht Python und Resolve Studio mit Externes Scripting = Lokal), wartet auf Resolve und legt neue Bins sofort als Ordner an. Log: `GD-Toolkit\sync.log`. Stiller Modus: `DaVinci-Toolkit-Setup.exe /S`.
 
 Auto-Update: Zwei Windows-Aufgaben (täglich 12 Uhr, bei Anmeldung) starten `Toolkit-Update.ps1`. Es liest `manifest.json` aus diesem Repo (Branch `main`) und ersetzt Dateien mit neuer Prüfsumme. Manuell: Resolve `Workspace > Scripts > Toolkit-Update` oder Startmenü > DaVinci Resolve Toolkit > Jetzt aktualisieren. Log: `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\GD-Toolkit\update.log`.
 

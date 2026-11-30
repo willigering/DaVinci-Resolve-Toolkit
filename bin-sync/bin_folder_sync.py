@@ -3,37 +3,48 @@
 Bin -> Ordner Sync fuer DaVinci Resolve
 =======================================
 Spiegelt die Bin-Struktur des Media Pools als echte Ordner auf der Festplatte.
-Neuer Bin in Resolve  ->  neuer Ordner unter ROOT_DIR (gleiche Hierarchie).
+Neuer Bin in Resolve  ->  neuer Ordner unter <Root>\\<Projektname>\\...
 
 Modi:
+  --daemon  unsichtbarer Hintergrunddienst (Autostart): wartet auf Resolve,
+            verbindet sich selbst, synchronisiert dauerhaft, Log in sync.log
+  --watch   wie --daemon, aber im Vordergrund mit Ausgabe (zum Testen)
   --once    einmal synchronisieren und beenden
-  --watch   dauerhaft laufen, alle POLL_SECONDS neue Bins pruefen (Standard)
   --move    zusaetzlich Quelldateien der Clips in den Bin-Ordner verschieben
             und den Clip in Resolve neu verlinken (ReplaceClip)
   --apply   mit --move: wirklich verschieben. Ohne --apply nur Trockenlauf.
 
-Beispiele:
-  python bin_folder_sync.py --root "D:\\Footage" --watch
-  python bin_folder_sync.py --root "D:\\Footage" --once --move          (Trockenlauf)
-  python bin_folder_sync.py --root "D:\\Footage" --once --move --apply  (echt)
-
 Hinweise:
   * Ordner werden nie geloescht. Wird ein Bin umbenannt, entsteht ein neuer Ordner.
-  * Resolve hat keine Ereignisse fuer "Bin erstellt", daher Polling.
-  * Extern laufen (Terminal) geht nur mit Resolve Studio. In der freien Version
-    das Skript ueber Workspace > Scripts starten (dann ohne --watch verwenden).
+  * Resolve hat keine Ereignisse fuer "Bin erstellt", daher Abfrage alle paar Sekunden.
+  * Von aussen verbinden geht nur mit Resolve Studio und
+    Einstellungen > System > Allgemein > Externes Scripting = Lokal.
+  * Aus dem Menue Workspace > Scripts gestartet: einmaliger Abgleich.
 """
 import argparse
 import os
 import re
 import shutil
+import socket
+import subprocess
 import sys
 import time
 
-POLL_SECONDS = 3
+POLL_SECONDS = float(os.environ.get("GD_POLL", "3"))
 DEFAULT_ROOT = r"D:\Footage"
+LOCK_PORT = 47653
 INSIDE = False  # True, wenn aus Resolves Scripts-Menue gestartet
 INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def state_dir():
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        d = os.path.join(appdata, "Blackmagic Design", "DaVinci Resolve", "Support", "GD-Toolkit")
+    else:
+        d = os.path.join(os.path.expanduser("~"), ".gd-toolkit")
+    os.makedirs(d, exist_ok=True)
+    return d
 
 
 def configured_root():
@@ -60,7 +71,28 @@ def configured_root():
     return DEFAULT_ROOT
 
 
-def get_resolve():
+def import_dvr():
+    try:
+        import DaVinciResolveScript as dvr
+        return dvr
+    except ImportError:
+        pass
+    candidates = [
+        os.path.expandvars(r"%PROGRAMDATA%\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting\Modules"),
+        "/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules",
+        "/opt/resolve/Developer/Scripting/Modules",
+    ]
+    for c in candidates:
+        if os.path.isdir(c) and c not in sys.path:
+            sys.path.append(c)
+    try:
+        import DaVinciResolveScript as dvr
+        return dvr
+    except ImportError:
+        return None
+
+
+def connect(quiet=False):
     """Resolve-Objekt holen: intern (globale Variable) oder extern (Modul)."""
     global INSIDE
     try:
@@ -69,25 +101,14 @@ def get_resolve():
         return app
     except NameError:
         pass
-    try:
-        import DaVinciResolveScript as dvr
-    except ImportError:
-        # Standardpfade der Scripting-Module
-        candidates = [
-            os.path.expandvars(r"%PROGRAMDATA%\Blackmagic Design\DaVinci Resolve\Support\Developer\Scripting\Modules"),
-            "/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Scripting/Modules",
-            "/opt/resolve/Developer/Scripting/Modules",
-        ]
-        for c in candidates:
-            if os.path.isdir(c):
-                sys.path.append(c)
-        try:
-            import DaVinciResolveScript as dvr
-        except ImportError:
-            sys.exit("DaVinciResolveScript nicht gefunden. Resolve Studio installiert?")
+    dvr = import_dvr()
+    if dvr is None:
+        if quiet:
+            return None
+        sys.exit("DaVinciResolveScript nicht gefunden. Resolve Studio installiert?")
     app = dvr.scriptapp("Resolve")
-    if app is None:
-        sys.exit("Keine Verbindung zu Resolve. Laeuft Resolve (Studio) und ist externes Scripting aktiviert?")
+    if app is None and not quiet:
+        sys.exit("Keine Verbindung zu Resolve. Laeuft Resolve (Studio) und ist externes Scripting auf 'Lokal'?")
     return app
 
 
@@ -109,7 +130,7 @@ def ensure_dirs(root_bin, root_dir, log):
         path = os.path.join(root_dir, *rel)
         if not os.path.isdir(path):
             os.makedirs(path, exist_ok=True)
-            log(f"Ordner erstellt: {path}")
+            log("Ordner erstellt: " + path)
             created += 1
     return created
 
@@ -119,7 +140,7 @@ def unique_target(dst_dir, filename):
     target = os.path.join(dst_dir, filename)
     n = 1
     while os.path.exists(target):
-        target = os.path.join(dst_dir, f"{base}_{n}{ext}")
+        target = os.path.join(dst_dir, "%s_%d%s" % (base, n, ext))
         n += 1
     return target
 
@@ -138,7 +159,7 @@ def move_clips(root_bin, root_dir, apply, log):
                 continue
             target = unique_target(dst_dir, os.path.basename(src))
             if not apply:
-                log(f"[Trockenlauf] {src} -> {target}")
+                log("[Trockenlauf] %s -> %s" % (src, target))
                 continue
             os.makedirs(dst_dir, exist_ok=True)
             shutil.move(src, target)
@@ -146,54 +167,144 @@ def move_clips(root_bin, root_dir, apply, log):
             try:
                 ok = clip.ReplaceClip(target)
             except Exception as e:  # noqa: BLE001
-                log(f"ReplaceClip-Fehler: {e}")
+                log("ReplaceClip-Fehler: %s" % e)
             if not ok:
                 shutil.move(target, src)  # zurueck, damit nichts offline geht
-                log(f"Relink fehlgeschlagen, zurueckgelegt: {src}")
+                log("Relink fehlgeschlagen, zurueckgelegt: " + src)
                 continue
-            log(f"Verschoben + neu verlinkt: {target}")
+            log("Verschoben + neu verlinkt: " + target)
             moved += 1
     return moved
 
 
+def sync_once(app, root, args, log):
+    project = app.GetProjectManager().GetCurrentProject()
+    if project is None:
+        return None
+    root_dir = os.path.join(root, safe(project.GetName()))
+    os.makedirs(root_dir, exist_ok=True)
+    root_bin = project.GetMediaPool().GetRootFolder()
+    ensure_dirs(root_bin, root_dir, log)
+    if args.move:
+        move_clips(root_bin, root_dir, args.apply, log)
+    return project.GetName()
+
+
+def acquire_lock(retries=10):
+    """Nur eine Instanz: lokalen Port belegen."""
+    for _ in range(retries):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", LOCK_PORT))
+            s.listen(1)
+            return s
+        except OSError:
+            s.close()
+            time.sleep(1)
+    return None
+
+
+def make_file_logger(path):
+    def log(msg):
+        try:
+            if os.path.isfile(path) and os.path.getsize(path) > 512 * 1024:
+                os.replace(path, path + ".old")
+            with open(path, "a", encoding="utf-8") as f:
+                f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
+        except OSError:
+            pass
+    return log
+
+
+def loop(args, background):
+    sd = state_dir()
+    stop_file = os.path.join(sd, "sync.stop")
+    if background:
+        log = make_file_logger(os.path.join(sd, "sync.log"))
+        lock = acquire_lock()
+        if lock is None:
+            log("Bereits eine Instanz aktiv, beende.")
+            return
+        if os.path.isfile(stop_file):
+            os.remove(stop_file)
+    else:
+        def log(msg):
+            print(time.strftime("%H:%M:%S"), msg, flush=True)
+        lock = None
+    try:
+        me = os.path.abspath(__file__)
+        mtime = os.path.getmtime(me)
+    except (NameError, OSError):
+        me, mtime = None, None
+
+    log("Dienst gestartet.")
+    app, state, last_proj = None, None, None
+    while True:
+        try:
+            if app is None:
+                app = connect(quiet=True)
+            if app is None:
+                if state != "offline":
+                    log("Warte auf DaVinci Resolve (Studio, Externes Scripting = Lokal)...")
+                    state = "offline"
+            else:
+                name = sync_once(app, args.root or configured_root(), args, log)
+                if state != "online":
+                    log("Mit Resolve verbunden.")
+                    state = "online"
+                if name != last_proj and name is not None:
+                    log("Projekt: " + name)
+                    last_proj = name
+        except Exception as e:  # noqa: BLE001  Resolve beendet o.ae.: neu verbinden
+            if state != "error":
+                log("Verbindung verloren (%s), versuche erneut." % e)
+                state = "error"
+            app = None
+        if os.path.isfile(stop_file):
+            try:
+                os.remove(stop_file)
+            except OSError:
+                pass
+            log("Stopp angefordert, beende.")
+            return
+        if background and me and mtime and os.path.getmtime(me) != mtime:
+            log("Neue Skriptversion erkannt, starte neu.")
+            lock.close()
+            subprocess.Popen([sys.executable, me, "--daemon"] + (["--move", "--apply"] if args.apply else []),
+                             creationflags=0x08000000 if os.name == "nt" else 0)
+            return
+        time.sleep(POLL_SECONDS)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Resolve Bins als Ordner spiegeln")
-    ap.add_argument("--root", default=configured_root(), help="Zielordner auf der Platte")
+    ap.add_argument("--root", default=None, help="Zielordner auf der Platte (sonst aus Konfig)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--once", action="store_true")
     g.add_argument("--watch", action="store_true")
+    g.add_argument("--daemon", action="store_true")
     ap.add_argument("--move", action="store_true", help="Quelldateien in Bin-Ordner verschieben")
     ap.add_argument("--apply", action="store_true", help="mit --move: wirklich ausfuehren")
     args = ap.parse_args()
-    watch = args.watch or not args.once
+
+    if args.daemon:
+        return loop(args, background=True)
+
+    app = connect(quiet=True)
+    if INSIDE:
+        args.once, args.watch = True, False
+    elif args.watch:
+        return loop(args, background=False)
+    elif app is None:
+        sys.exit("Keine Verbindung zu Resolve. Laeuft Resolve (Studio) und ist externes Scripting auf 'Lokal'?")
 
     def log(msg):
         print(time.strftime("%H:%M:%S"), msg, flush=True)
-
-    app = get_resolve()
-    if INSIDE:
-        watch = False  # im Scripts-Menue nie dauerhaft blockieren
-    project = app.GetProjectManager().GetCurrentProject()
-    if project is None:
+    root = args.root or configured_root()
+    name = sync_once(app, root, args, log)
+    if name is None:
         sys.exit("Kein Projekt geoeffnet.")
-    root_dir = os.path.join(args.root, safe(project.GetName()))
-    os.makedirs(root_dir, exist_ok=True)
-    log(f"Projekt: {project.GetName()}  ->  {root_dir}")
-
-    stop_file = os.path.join(root_dir, "STOP")
-    while True:
-        pool = project.GetMediaPool()
-        root_bin = pool.GetRootFolder()
-        ensure_dirs(root_bin, root_dir, log)
-        if args.move:
-            move_clips(root_bin, root_dir, args.apply, log)
-        if not watch:
-            break
-        if os.path.exists(stop_file):
-            os.remove(stop_file)
-            log("STOP-Datei gefunden, beende.")
-            break
-        time.sleep(POLL_SECONDS)
+    log("Projekt: %s  ->  %s" % (name, os.path.join(root, safe(name))))
 
 
 if __name__ == "__main__":

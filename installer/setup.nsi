@@ -40,7 +40,7 @@ Var RootText
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TEXT "Dieses Setup installiert Titel-Vorlagen und Skripte für DaVinci Resolve (Studio) in deinem Benutzerprofil.$\r$\n$\r$\nBitte schließe DaVinci Resolve vor der Installation.$\r$\n$\r$\nAdministratorrechte sind nicht nötig."
-!define MUI_FINISHPAGE_TEXT "Fertig. Starte DaVinci Resolve neu.$\r$\n$\r$\nTitel: Edit-Seite > Effekte > Titel > GD Titel ...$\r$\nSync: Workspace > Scripts > Bin-Ordner-Sync$\r$\nUpdate: Workspace > Scripts > Toolkit-Update oder Startmenü > ${APPNAME}"
+!define MUI_FINISHPAGE_TEXT "Fertig. Starte DaVinci Resolve neu.$\r$\n$\r$\nTitel: Edit-Seite > Effekte > Titel > GD Titel ...$\r$\nSync: läuft automatisch im Hintergrund, sobald Resolve geöffnet ist (Log: GD-Toolkit\sync.log)$\r$\nUpdate: Workspace > Scripts > Toolkit-Update oder Startmenü > ${APPNAME}"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -104,8 +104,20 @@ Section "Bin-Ordner-Sync (echte Ordner auf der Festplatte)" SecSync
   FileWrite $0 "$Root"
   FileClose $0
   SetOutPath "${SUP}"
-  File "${PAYLOAD}/Bin-Ordner-Sync-Watch.bat"
-  CreateShortcut "$SMPROGRAMS\${APPNAME}\Bin-Ordner-Sync (Dauerbetrieb).lnk" "${SUP}\Bin-Ordner-Sync-Watch.bat"
+  File "${PAYLOAD}/Bin-Ordner-Sync-Start.vbs"
+  ; Dienst von einer evtl. alten Version beenden, dann Autostart + sofort starten
+  FileOpen $0 "$INSTDIR\sync.stop" w
+  FileClose $0
+  Sleep 4000
+  Delete "$INSTDIR\sync.stop"
+  CreateShortcut "$SMSTARTUP\Bin-Ordner-Sync.lnk" "$SYSDIR\wscript.exe" '"${SUP}\Bin-Ordner-Sync-Start.vbs"'
+  Exec '"$SYSDIR\wscript.exe" "${SUP}\Bin-Ordner-Sync-Start.vbs"'
+  nsExec::ExecToStack 'cmd /c where pyw || where pythonw'
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Python wurde nicht gefunden. Der Bin-Ordner-Sync braucht Python.$\r$\n$\r$\nBitte von python.org installieren (Haken bei 'Add python.exe to PATH') und danach dieses Setup erneut ausführen." /SD IDOK
+  ${EndIf}
   !insertmacro AddComp "sync"
 SectionEnd
 
@@ -118,7 +130,7 @@ SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecTitles} "Neun animierte Fusion-Titel für die Edit-Seite (Animation abschaltbar)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecSync} "Legt für jeden Bin im Media Pool einen echten Ordner auf der Festplatte an."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecSync} "Legt für jeden Bin im Media Pool automatisch einen echten Ordner an (Hintergrunddienst, startet mit Windows)."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAuto} "Prüft täglich um 12 Uhr und bei Anmeldung auf neue Versionen (GitHub)."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
@@ -157,6 +169,12 @@ Function RootPageLeave
 FunctionEnd
 
 Section "Uninstall"
+  FileOpen $0 "$INSTDIR\sync.stop" w
+  FileClose $0
+  Sleep 4000
+  Delete "$INSTDIR\sync.stop"
+  Delete "$SMSTARTUP\Bin-Ordner-Sync.lnk"
+  Delete "${SUP}\Bin-Ordner-Sync-Start.vbs"
   nsExec::ExecToLog 'schtasks /Delete /TN "DaVinciToolkitUpdate" /F'
   Pop $0
   nsExec::ExecToLog 'schtasks /Delete /TN "DaVinciToolkitUpdateLogon" /F'
@@ -173,6 +191,8 @@ Section "Uninstall"
   Delete "$INSTDIR\version.txt"
   Delete "$INSTDIR\components.txt"
   Delete "$INSTDIR\update.log"
+  Delete "$INSTDIR\sync.log"
+  Delete "$INSTDIR\sync.log.old"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
