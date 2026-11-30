@@ -1,0 +1,49 @@
+{
+  "version": "1.1.0",
+  "titles": [
+    {
+      "path": "titles/out/GD Titel 01 Serif Sommer.setting",
+      "sha256": "d6bfa9011c3f23b6f5b672bde3f94218c3045b8e864a007b6facb7f8b7385fa0"
+    },
+    {
+      "path": "titles/out/GD Titel 02 Duenn Signal.setting",
+      "sha256": "9fad17f00b3d9266100990316f6b33e4edb96de8c571bbd0bf31ef0c5e3cf586"
+    },
+    {
+      "path": "titles/out/GD Titel 03 Strasse Fett.setting",
+      "sha256": "caa9cf5dce03db3fc68f4475089db18dcb7782201506c59b656111594e379440"
+    },
+    {
+      "path": "titles/out/GD Titel 04 Rote Phase.setting",
+      "sha256": "15e15eae2d08c965ec3d23bd8386b2bc1881a23ad3ef699259a6460eec7013ac"
+    },
+    {
+      "path": "titles/out/GD Titel 05 Nachtschicht.setting",
+      "sha256": "0624d504f8a59324d52bf1346e4b60be108438b98301a7d872b48b79aca4555b"
+    },
+    {
+      "path": "titles/out/GD Titel 06 Durchlass Gold.setting",
+      "sha256": "a812a95b2804a3ca2916359708e5f187701a084713f865655f323264324ac3a0"
+    },
+    {
+      "path": "titles/out/GD Titel 07 Lichtecho.setting",
+      "sha256": "0b30c146cd49e70711f86dc1432019faae39d26ede3c2e0101540277a833c7f8"
+    },
+    {
+      "path": "titles/out/GD Titel 08 Kein Weg zurueck (Video im Text).setting",
+      "sha256": "34ec11e1372cffb978c529196592c0b58a7c99a010f87365ed8c2b4b61fb2310"
+    },
+    {
+      "path": "titles/out/GD Titel 09 Letzte Fahrt.setting",
+      "sha256": "0c52b110a067a36854253ea1f734f84c70f9881603f45b40ffc773deb11eb693"
+    }
+  ],
+  "sync": {
+    "path": "bin-sync/bin_folder_sync.py",
+    "sha256": "d673f41cf5a79627c7ef12f1135fd1869f96a8b0ebb01cf02b07520e11c88e64"
+  },
+  "updater": {
+    "path": "updater/Toolkit-Update.ps1",
+    "sha256": "972ff907f0208bf100f15bf73766a20a6f63e0fc0262facb2fc9de483f84e9fc"
+  }
+}
