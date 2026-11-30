@@ -21,3 +21,6 @@ Start: Workspace > Scripts > Bin-Ordner-Sync. Dauerbetrieb (Studio): `Bin-Ordner
 Pro Titel: Text, Schrift, Größe, Buchstabenabstand und Farbe je Zeile; `Animation AN/AUS`, Ein-/Ausblenden, Intro-Dauer, Tracking-Drift, Zoom-Intro; Gesamt-Position und -Größe.
 Neu erzeugen: `python titles/generate_titles.py` (schreibt nach `titles/out`).
 Schriften: Standard sind Windows-Schriften (Georgia, Segoe UI, Impact, Segoe Script). Besser passen z. B. Cormorant/Playfair Display, Montserrat, Bebas Neue/Anton, Yellowtail; im Inspektor unter "Schrift" auswählen.
+
+## Multi-Installer
+`DaVinci-Toolkit-Installer.zip`: entpacken, `install.bat` starten, Auswahl: alles / nur Titel / nur Bin-Ordner-Sync. `uninstall.bat` entfernt alles wieder.
