@@ -50,8 +50,11 @@ def configured_root():
     for d in dirs:
         f = os.path.join(d, "bin_folder_sync_root.txt")
         if os.path.isfile(f):
-            with open(f, encoding="utf-8-sig") as fh:
-                v = fh.read().strip()
+            raw = open(f, "rb").read()
+            try:
+                v = raw.decode("utf-8-sig").strip()
+            except UnicodeDecodeError:
+                v = raw.decode("cp1252", "replace").strip()
             if v:
                 return v
     return DEFAULT_ROOT

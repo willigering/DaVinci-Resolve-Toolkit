@@ -22,9 +22,9 @@ Pro Titel: Text, Schrift, Größe, Buchstabenabstand und Farbe je Zeile; `Animat
 Neu erzeugen: `python titles/generate_titles.py` (schreibt nach `titles/out`).
 Schriften: Standard sind Windows-Schriften (Georgia, Segoe UI, Impact, Segoe Script). Besser passen z. B. Cormorant/Playfair Display, Montserrat, Bebas Neue/Anton, Yellowtail; im Inspektor unter "Schrift" auswählen.
 
-## Multi-Installer mit Auto-Update
-`DaVinci-Toolkit-Installer.zip`: entpacken, `install.bat` starten, Auswahl: alles / nur Titel / nur Bin-Ordner-Sync. `uninstall.bat` entfernt alles wieder.
+## Installer mit Auto-Update
+`DaVinci-Toolkit-Setup.exe` (NSIS): Assistent mit Auswahl Titel / Bin-Ordner-Sync / Auto-Update, Ordnerwahl für den Sync, Eintrag unter "Apps & Features", Startmenü-Verknüpfungen, Deinstaller. Läuft ohne Adminrechte im Benutzerprofil. Stiller Modus: `DaVinci-Toolkit-Setup.exe /S`.
 
-Auto-Update: Der Installer legt auf Wunsch zwei Windows-Aufgaben an (täglich 12 Uhr und bei Anmeldung). Sie rufen `Toolkit-Update.ps1` auf, das `manifest.json` aus diesem Repo (Branch `main`) liest und Dateien mit neuer Prüfsumme ersetzt. Manuell: Resolve `Workspace > Scripts > Toolkit-Update` oder `Jetzt-aktualisieren.bat`. Log: `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\GD-Toolkit\update.log`. Der Watch-Modus des Bin-Sync prüft beim Start ebenfalls.
+Auto-Update: Zwei Windows-Aufgaben (täglich 12 Uhr, bei Anmeldung) starten `Toolkit-Update.ps1`. Es liest `manifest.json` aus diesem Repo (Branch `main`) und ersetzt Dateien mit neuer Prüfsumme. Manuell: Resolve `Workspace > Scripts > Toolkit-Update` oder Startmenü > DaVinci Resolve Toolkit > Jetzt aktualisieren. Log: `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\GD-Toolkit\update.log`.
 
-Release veröffentlichen: `python build_release.py --bump`, committen, pushen. Erst dann sehen die Updater die neue Version.
+Release: `python build_release.py --bump` (braucht `makensis`), committen, pushen. Erst danach sehen die Updater die neue Version.

@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Baut manifest.json und DaVinci-Toolkit-Installer.zip.
+"""Baut manifest.json und DaVinci-Toolkit-Setup.exe (NSIS).
 Nach jeder Aenderung:  python build_release.py --bump   (dann committen und pushen)
-Der Auto-Updater der Nutzer holt manifest.json und aktualisiert Dateien mit neuer Pruefsumme."""
-import hashlib, json, os, subprocess, sys, zipfile
+Der Auto-Updater der Nutzer holt manifest.json und aktualisiert Dateien mit neuer Pruefsumme.
+Voraussetzung fuer die .exe: makensis (Linux: apt install nsis)."""
+import hashlib, json, os, shutil, subprocess, sys, tempfile
 
 R = os.path.dirname(os.path.abspath(__file__))
 P = lambda *a: os.path.join(R, *a)
+
+WATCH_BAT = (
+    '@echo off\r\n'
+    'powershell -NoProfile -ExecutionPolicy Bypass -File "%APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\GD-Toolkit\\Toolkit-Update.ps1" -Silent\r\n'
+    'python "%APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\Fusion\\Scripts\\Utility\\Bin-Ordner-Sync.py" --watch\r\n'
+    'pause\r\n'
+)
 
 
 def sha(path):
@@ -20,27 +28,36 @@ def main():
         ver = "%d.%d.%d" % (a, b, c + 1)
         open(P("VERSION"), "w").write(ver + "\n")
     titles = sorted(f for f in os.listdir(P("titles", "out")) if f.endswith(".setting"))
-    rel = lambda *a: "/".join(a)
     manifest = {
         "version": ver,
-        "titles": [{"path": rel("titles", "out", f), "sha256": sha(P("titles", "out", f))} for f in titles],
+        "titles": [{"path": "titles/out/" + f, "sha256": sha(P("titles", "out", f))} for f in titles],
         "sync": {"path": "bin-sync/bin_folder_sync.py", "sha256": sha(P("bin-sync", "bin_folder_sync.py"))},
         "updater": {"path": "updater/Toolkit-Update.ps1", "sha256": sha(P("updater", "Toolkit-Update.ps1"))},
     }
     with open(P("manifest.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
-    base = "DaVinci-Toolkit-Installer/"
-    with zipfile.ZipFile(P("DaVinci-Toolkit-Installer.zip"), "w", zipfile.ZIP_DEFLATED) as z:
-        for f in ("install.bat", "uninstall.bat", "Jetzt-aktualisieren.bat"):
-            z.write(P("installer", f), base + f)
-        z.write(P("VERSION"), base + "VERSION")
-        z.write(P("bin-sync", "bin_folder_sync.py"), base + "bin_folder_sync.py")
-        z.write(P("updater", "Toolkit-Update.ps1"), base + "Toolkit-Update.ps1")
-        z.write(P("updater", "Toolkit-Update.py"), base + "Toolkit-Update.py")
-        for f in titles:
-            z.write(P("titles", "out", f), base + "titles/" + f)
-    print("Version", ver, "-", len(titles), "Titel")
+
+    exe = None
+    if shutil.which("makensis"):
+        pay = tempfile.mkdtemp(prefix="gd-payload-")
+        try:
+            os.makedirs(os.path.join(pay, "titles"))
+            for f in titles:
+                shutil.copy(P("titles", "out", f), os.path.join(pay, "titles", f))
+            shutil.copy(P("bin-sync", "bin_folder_sync.py"), pay)
+            shutil.copy(P("updater", "Toolkit-Update.ps1"), pay)
+            shutil.copy(P("updater", "Toolkit-Update.py"), pay)
+            with open(os.path.join(pay, "Bin-Ordner-Sync-Watch.bat"), "w", newline="") as f:
+                f.write(WATCH_BAT)
+            exe = P("DaVinci-Toolkit-Setup.exe")
+            subprocess.check_call(["makensis", "-V2", "-DVERSION=" + ver, "-DPAYLOAD=" + pay,
+                                   "-DOUTFILE=" + exe, P("installer", "setup.nsi")])
+        finally:
+            shutil.rmtree(pay, ignore_errors=True)
+    else:
+        print("makensis nicht gefunden: .exe NICHT neu gebaut")
+    print("Version", ver, "-", len(titles), "Titel", "-", exe or "keine exe")
 
 
 main()
