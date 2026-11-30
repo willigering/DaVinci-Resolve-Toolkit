@@ -3,7 +3,8 @@
 Bin -> Ordner Sync fuer DaVinci Resolve
 =======================================
 Spiegelt die Bin-Struktur des Media Pools als echte Ordner auf der Festplatte.
-Neuer Bin in Resolve  ->  neuer Ordner unter <Root>\\<Projektname>\\...
+Neuer Bin in Resolve  ->  neuer Ordner dort, wo der Footage des Projekts liegt
+(gemeinsamer Ordner aller Clips im Media Pool). Ohne Clips: Ausweichordner.
 
 Modi:
   --daemon  unsichtbarer Hintergrunddienst (Autostart): wartet auf Resolve,
@@ -124,14 +125,45 @@ def walk_bins(folder, rel=()):
         yield from walk_bins(sub, rel + (safe(sub.GetName()),))
 
 
+def footage_base(root_bin):
+    """Gemeinsamer Ordner, in dem die Clips des Projekts liegen (None, wenn keine Clips)."""
+    dirs = []
+    for b, _ in walk_bins(root_bin):
+        for clip in b.GetClipList() or []:
+            p = clip.GetClipProperty("File Path")
+            if p and os.path.isabs(p):
+                dirs.append(os.path.dirname(p))
+    if not dirs:
+        return None
+    by_drive = {}
+    for d in dirs:
+        by_drive.setdefault(os.path.splitdrive(d)[0].lower(), []).append(d)
+    best = max(by_drive.values(), key=len)  # haeufigstes Laufwerk
+    try:
+        return os.path.commonpath(best)
+    except ValueError:
+        return None
+
+
+def fallback_root(root):
+    """Ausweichordner, falls das Projekt noch keinen Footage hat (oder Laufwerk fehlt)."""
+    drive = os.path.splitdrive(root)[0]
+    if drive and not os.path.isdir(drive + os.sep):
+        return os.path.join(os.path.expanduser("~"), "Videos", "Footage")
+    return root
+
+
 def ensure_dirs(root_bin, root_dir, log):
     created = 0
     for _, rel in walk_bins(root_bin):
         path = os.path.join(root_dir, *rel)
         if not os.path.isdir(path):
-            os.makedirs(path, exist_ok=True)
-            log("Ordner erstellt: " + path)
-            created += 1
+            try:
+                os.makedirs(path, exist_ok=True)
+                log("Ordner erstellt: " + path)
+                created += 1
+            except OSError as e:
+                log("Ordner NICHT erstellt (%s): %s" % (e, path))
     return created
 
 
@@ -181,9 +213,16 @@ def sync_once(app, root, args, log):
     project = app.GetProjectManager().GetCurrentProject()
     if project is None:
         return None
-    root_dir = os.path.join(root, safe(project.GetName()))
-    os.makedirs(root_dir, exist_ok=True)
     root_bin = project.GetMediaPool().GetRootFolder()
+    base = footage_base(root_bin)
+    if base:
+        root_dir, where = base, "Footage-Ort"
+    else:
+        root_dir, where = os.path.join(fallback_root(root), safe(project.GetName())), "Ausweichordner (noch kein Footage im Projekt)"
+    if getattr(sync_once, "last", None) != root_dir:
+        log("Ordner entstehen in (%s): %s" % (where, root_dir))
+        sync_once.last = root_dir
+    os.makedirs(root_dir, exist_ok=True)
     ensure_dirs(root_bin, root_dir, log)
     if args.move:
         move_clips(root_bin, root_dir, args.apply, log)
@@ -278,7 +317,7 @@ def loop(args, background):
 
 def main():
     ap = argparse.ArgumentParser(description="Resolve Bins als Ordner spiegeln")
-    ap.add_argument("--root", default=None, help="Zielordner auf der Platte (sonst aus Konfig)")
+    ap.add_argument("--root", default=None, help="Ausweichordner, falls noch kein Footage im Projekt ist")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--once", action="store_true")
     g.add_argument("--watch", action="store_true")
@@ -304,7 +343,7 @@ def main():
     name = sync_once(app, root, args, log)
     if name is None:
         sys.exit("Kein Projekt geoeffnet.")
-    log("Projekt: %s  ->  %s" % (name, os.path.join(root, safe(name))))
+    log("Projekt: " + name)
 
 
 if __name__ == "__main__":

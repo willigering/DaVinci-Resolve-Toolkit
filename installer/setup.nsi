@@ -59,9 +59,7 @@ Page custom RootPageCreate RootPageLeave
 !macroend
 
 Function .onInit
-  StrCpy $Root "D:\Footage"
-  IfFileExists "D:\*.*" +2 0
-    StrCpy $Root "$PROFILE\Videos\Footage"
+  StrCpy $Root "$PROFILE\Videos\Footage"
   IfFileExists "${SUP}\*.*" resolve_ok 0
     MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Der DaVinci-Resolve-Benutzerordner wurde nicht gefunden. Wurde Resolve schon einmal gestartet?$\r$\n$\r$\nTrotzdem installieren?" /SD IDOK IDOK resolve_ok
     Abort
@@ -140,13 +138,13 @@ Function RootPageCreate
   ${If} $0 == 0
     Abort
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Zielordner für Bin-Ordner-Sync" "In diesem Ordner legt das Skript die echten Ordner an."
+  !insertmacro MUI_HEADER_TEXT "Ausweichordner für Bin-Ordner-Sync" "Nur genutzt, solange ein Projekt noch keinen Footage enthält."
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 24u "Für jeden Bin im Media Pool wird hier ein Ordner erstellt (Projektname\Bin\...)."
+  ${NSD_CreateLabel} 0 0 100% 24u "Neue Bins werden automatisch als echte Ordner dort angelegt, wo dein Footage liegt (gemeinsamer Ordner der Clips im Media Pool). Nur wenn ein Projekt noch keine Clips hat, wird dieser Ordner verwendet."
   Pop $0
   ${NSD_CreateText} 0 30u 78% 12u "$Root"
   Pop $RootText

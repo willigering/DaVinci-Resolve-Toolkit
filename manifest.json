@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "titles": [
     {
       "path": "titles/out/GD Titel 01 Serif Sommer.setting",
@@ -40,7 +40,7 @@
   ],
   "sync": {
     "path": "bin-sync/bin_folder_sync.py",
-    "sha256": "c569a3c8b0d3e0abd1f2bf38a8b148ea43676a5c4772f8fbec0b938d9ad420d2"
+    "sha256": "7bd06db59e62d1770118ccebb4f20ecaf6931cdd16b74caf09cba8d815e9e006"
   },
   "updater": {
     "path": "updater/Toolkit-Update.ps1",
