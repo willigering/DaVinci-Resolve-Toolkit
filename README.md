@@ -11,3 +11,7 @@ Skripte und Vorlagen für DaVinci Resolve.
 
 Optionen: `--once`, `--watch`, `--move` (Quelldateien verschieben + neu verlinken, Trockenlauf), `--apply` (mit `--move` wirklich ausführen).
 Freie Version: Skript nach `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\Fusion\Scripts\Utility\` legen und über Workspace > Scripts mit `--once` starten.
+
+## Installation (Windows)
+`bin-sync/Bin-Ordner-Sync-Installer.zip` entpacken, `install.bat` starten, Zielordner angeben, Resolve neu starten.
+Start: Workspace > Scripts > Bin-Ordner-Sync. Dauerbetrieb (Studio): `Bin-Ordner-Sync-Watch.bat`. Entfernen: `uninstall.bat`.

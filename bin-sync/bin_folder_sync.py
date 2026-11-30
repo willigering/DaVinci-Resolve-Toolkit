@@ -32,13 +32,38 @@ import time
 
 POLL_SECONDS = 3
 DEFAULT_ROOT = r"D:\Footage"
+INSIDE = False  # True, wenn aus Resolves Scripts-Menue gestartet
 INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def configured_root():
+    """Zielordner aus bin_folder_sync_root.txt (vom Installer angelegt) lesen."""
+    dirs = []
+    try:
+        dirs.append(os.path.dirname(os.path.abspath(__file__)))
+    except NameError:
+        pass
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        dirs.append(os.path.join(appdata, "Blackmagic Design", "DaVinci Resolve",
+                                 "Support", "Fusion", "Scripts", "Utility"))
+    for d in dirs:
+        f = os.path.join(d, "bin_folder_sync_root.txt")
+        if os.path.isfile(f):
+            with open(f, encoding="utf-8-sig") as fh:
+                v = fh.read().strip()
+            if v:
+                return v
+    return DEFAULT_ROOT
 
 
 def get_resolve():
     """Resolve-Objekt holen: intern (globale Variable) oder extern (Modul)."""
+    global INSIDE
     try:
-        return resolve  # noqa: F821  (wird von Resolve bereitgestellt)
+        app = resolve  # noqa: F821  (wird von Resolve bereitgestellt)
+        INSIDE = True
+        return app
     except NameError:
         pass
     try:
@@ -130,7 +155,7 @@ def move_clips(root_bin, root_dir, apply, log):
 
 def main():
     ap = argparse.ArgumentParser(description="Resolve Bins als Ordner spiegeln")
-    ap.add_argument("--root", default=DEFAULT_ROOT, help="Zielordner auf der Platte")
+    ap.add_argument("--root", default=configured_root(), help="Zielordner auf der Platte")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--once", action="store_true")
     g.add_argument("--watch", action="store_true")
@@ -143,6 +168,8 @@ def main():
         print(time.strftime("%H:%M:%S"), msg, flush=True)
 
     app = get_resolve()
+    if INSIDE:
+        watch = False  # im Scripts-Menue nie dauerhaft blockieren
     project = app.GetProjectManager().GetCurrentProject()
     if project is None:
         sys.exit("Kein Projekt geoeffnet.")
